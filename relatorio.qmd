@@ -1,0 +1,101 @@
+---
+title: "Atendimentos do primeiro semestre de 2026"
+subtitle: "Relatório de exemplo com dados simulados"
+author: "Seu nome"
+date: today
+---
+
+```{python}
+#| label: preparo
+#| include: false
+import sys
+
+import matplotlib.pyplot as plt
+import numpy as np
+from IPython.display import Markdown
+
+sys.path.insert(0, "src")
+from limpar import ler_brutos, limpar, validar
+
+brutos = ler_brutos("dados/brutos/atendimentos.csv")
+dados = validar(limpar(brutos))
+dados.to_csv("dados/limpos/atendimentos.csv", index=False)
+
+n_brutos = len(brutos)
+n_limpos = len(dados)
+n_repetidos = n_brutos - n_limpos
+n_sem_glicemia = int(dados["glicemia"].isna().sum())
+
+VERDE, LARANJA = "#00785C", "#FF6A00"
+plt.rcParams.update({
+    "axes.spines.top": False, "axes.spines.right": False, "axes.spines.left": False,
+    "axes.spines.bottom": False, "xtick.major.size": 0, "ytick.major.size": 0, "font.size": 11,
+})
+```
+
+::: {.callout-note appearance="simple"}
+Dados **simulados**, criados só para este template. Não use os números como referência clínica.
+:::
+
+## Resumo
+
+Dos `{python} n_brutos` registros recebidos, `{python} n_repetidos` eram repetidos. O relatório usa os **`{python} n_limpos` atendimentos** restantes; `{python} n_sem_glicemia` deles não têm glicemia válida.
+
+```{python}
+#| label: tbl-resumo
+#| tbl-cap: "Atendimentos, idade e glicemia por unidade"
+resumo = dados.groupby("unidade").agg(
+    n=("id", "size"), idade=("idade", "median"), glicemia=("glicemia", "median")
+)
+
+linhas = [
+    "| Unidade | Atendimentos | Idade mediana | Glicemia mediana (mg/dL) |",
+    "|:--|--:|--:|--:|",
+]
+for r in resumo.itertuples():
+    linhas.append(f"| {r.Index} | {r.n} | {r.idade:.1f} | {r.glicemia:.1f} |".replace(".", ","))
+Markdown("\n".join(linhas))
+```
+
+## Glicemia por unidade
+
+```{python}
+#| label: fig-glicemia
+#| fig-cap: "Cada ponto é um atendimento; o traço laranja marca a mediana da unidade."
+#| fig-alt: "Pontos de glicemia por unidade, com a mediana marcada em cada uma."
+# A semente deixa reproduzível o espalhamento dos pontos
+rng = np.random.default_rng(1)
+validos = dados.dropna(subset=["glicemia"])
+medianas = validos.groupby("unidade")["glicemia"].median().sort_values()
+
+fig, ax = plt.subplots(figsize=(7, 3.6))
+for y, (unidade, mediana) in enumerate(medianas.items()):
+    x = validos.loc[validos["unidade"] == unidade, "glicemia"]
+    ax.scatter(x, y + rng.uniform(-0.18, 0.18, len(x)), s=24, color=VERDE, alpha=0.35, linewidths=0)
+    ax.plot([mediana, mediana], [y - 0.3, y + 0.3], color=LARANJA, linewidth=3)
+ax.set_yticks(range(len(medianas)), medianas.index)
+ax.set_xlabel("Glicemia (mg/dL)")
+ax.grid(axis="x", color="#E3E7EC")
+ax.set_axisbelow(True)
+plt.show()
+```
+
+## Atendimentos por mês
+
+```{python}
+#| label: fig-mes
+#| fig-cap: "Número de atendimentos por mês."
+#| fig-alt: "Barras com o número de atendimentos de janeiro a junho."
+por_mes = dados["data"].dt.month.value_counts().sort_index()
+meses = ["jan", "fev", "mar", "abr", "mai", "jun"]
+
+fig, ax = plt.subplots(figsize=(7, 3))
+barras = ax.bar([meses[m - 1] for m in por_mes.index], por_mes, width=0.6, color=VERDE)
+ax.bar_label(barras, padding=4)
+ax.set_yticks([])
+plt.show()
+```
+
+## Como este relatório foi feito
+
+Os dados brutos ficam intactos em `dados/brutos`. A limpeza está em `src/limpar.py`, e as validações interrompem o relatório se algo fugir do esperado. Para gerar tudo de novo, rode `quarto render`.
