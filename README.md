@@ -88,3 +88,5 @@ O `requirements.txt` fixa as versões dos pacotes. Ao adicionar um pacote, anote
 ---
 
 Material gratuito da [GENOBit Academy](https://genobit.net/academy/) · academy@genobit.net
+
+Código sob a [licença MIT](LICENSE): use, adapte e compartilhe, mantendo o crédito.
